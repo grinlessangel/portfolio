@@ -105,6 +105,10 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
     reloadSite();
   }, [reloadSite]);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', colorMode === 'dark');
+  }, [colorMode]);
+
   // Apply dynamic theme tokens, dark mode polarity, SEO metadata, favicon, and custom CSS
   useEffect(() => {
     if (!data?.settings) return;

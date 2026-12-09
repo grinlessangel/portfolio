@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { Menu, Moon, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { Menu, Moon, RefreshCw, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { resolveLogoColor, safeHref } from '../lib/api';
 import { useSite } from '../context/SiteContext';
+import { StudioLoader } from './StudioLoader';
 
 export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -18,31 +19,78 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
     toastMessage,
   } = useSite();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const bootStartRef = useRef<number>(Date.now());
   const navigate = useNavigate();
 
-  if (loading && !data) {
+  useEffect(() => {
+    if (introDone || error) return;
+    if (!loading && data) {
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) {
+        setIntroDone(true);
+        return;
+      }
+      const elapsed = Date.now() - bootStartRef.current;
+      const waitMs = Math.max(180, 740 - elapsed);
+      const timer = window.setTimeout(() => setIntroDone(true), waitMs);
+      return () => window.clearTimeout(timer);
+    }
+  }, [loading, data, error, introDone]);
+
+  const handleRetry = () => {
+    bootStartRef.current = Date.now();
+    setIntroDone(false);
+    reloadSite();
+  };
+
+  if ((error || !data) && !loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--bg)] text-[var(--fg)]">
-        <div className="font-mono-tabular text-xs tracking-widest text-[var(--muted)]">
-          LOADING STUDIO ARCHIVE...
+      <div className="swiss-grain flex min-h-screen flex-col justify-between bg-[var(--bg)] p-6 text-[var(--fg)] sm:p-10">
+        <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between border-b border-[var(--border)] pb-4">
+          <span className="font-logo text-lg tracking-[-0.04em]">SARAN K</span>
+          <span className="font-mono-tabular text-xs text-[var(--accent)]">Connection Interrupted</span>
+        </div>
+
+        <div className="mx-auto flex w-full max-w-md flex-col items-start gap-4 py-16">
+          <p className="font-mono-tabular text-xs tracking-wide text-[var(--muted)]">
+            Studio Archive Unavailable
+          </p>
+          <h1 className="font-heading text-2xl font-bold tracking-tight">
+            {error || 'Unable to load portfolio data.'}
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--muted)]">
+            The archive server did not respond cleanly. Please retry in a moment.
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--fg)] px-6 py-2.5 text-xs font-semibold text-[var(--bg)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry Connection
+          </button>
+        </div>
+
+        <div className="mx-auto w-full max-w-[1440px] border-t border-[var(--border)] pt-4 font-mono-tabular text-xs text-[var(--muted)]">
+          Saran K Studio Archive
         </div>
       </div>
     );
   }
 
-  if (error || !data) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[var(--bg)] p-6 text-[var(--fg)]">
-        <p className="text-sm text-[var(--muted)]">{error || 'Unable to load portfolio.'}</p>
-        <button
-          type="button"
-          onClick={() => reloadSite()}
-          className="rounded-full border border-[var(--fg)] px-5 py-2 text-xs font-semibold"
-        >
-          Retry
-        </button>
-      </div>
-    );
+  const loaderOverlay = (
+    <AnimatePresence>
+      {!introDone && (
+        <StudioLoader key="studio-loader" isReady={Boolean(data)} />
+      )}
+    </AnimatePresence>
+  );
+
+  if (!data) {
+    return loaderOverlay;
   }
 
   const { general, logo, theme, contact, footer } = data.settings;
@@ -91,7 +139,9 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return (
-    <div className={`relative min-h-screen bg-[var(--bg)] text-[var(--fg)] ${grainClass} flex flex-col overflow-x-hidden`}>
+    <>
+      {loaderOverlay}
+      <div className={`relative min-h-screen bg-[var(--bg)] text-[var(--fg)] ${grainClass} flex flex-col overflow-x-hidden`}>
       {/* Subtle atmospheric ambient glow inspired by contemporary studio interfaces */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div
@@ -362,5 +412,6 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
         </div>
       )}
     </div>
+    </>
   );
 };
