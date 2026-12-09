@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import { Menu, Moon, RefreshCw, SlidersHorizontal, Sun, X } from 'lucide-react';
 import { resolveLogoColor, safeHref } from '../lib/api';
 import { useSite } from '../context/SiteContext';
-import { StudioLoader } from './StudioLoader';
+import { MaintenanceView } from './MaintenanceView';
 
 export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -19,34 +19,27 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
     toastMessage,
   } = useSite();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
-  const bootStartRef = useRef<number>(Date.now());
   const navigate = useNavigate();
+  const location = useLocation();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 280, damping: 32, restDelta: 0.001 });
 
-  useEffect(() => {
-    if (introDone || error) return;
-    if (!loading && data) {
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion) {
-        setIntroDone(true);
-        return;
-      }
-      const elapsed = Date.now() - bootStartRef.current;
-      const waitMs = Math.max(180, 740 - elapsed);
-      const timer = window.setTimeout(() => setIntroDone(true), waitMs);
-      return () => window.clearTimeout(timer);
-    }
-  }, [loading, data, error, introDone]);
+  if (loading && !data) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+        <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-8">
+          <div className="h-12 w-full rounded-full border border-[var(--border)] bg-[var(--surface)]/60" />
+          <div className="mt-10 h-20 w-72 max-w-full rounded-2xl bg-[var(--surface)]/70" />
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="h-80 rounded-3xl border border-[var(--border)] bg-[var(--surface)]/45 lg:col-span-7" />
+            <div className="h-80 rounded-3xl border border-[var(--border)] bg-[var(--surface)]/45 lg:col-span-5" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  const handleRetry = () => {
-    bootStartRef.current = Date.now();
-    setIntroDone(false);
-    reloadSite();
-  };
-
-  if ((error || !data) && !loading) {
+  if (error || !data) {
     return (
       <div className="swiss-grain flex min-h-screen flex-col justify-between bg-[var(--bg)] p-6 text-[var(--fg)] sm:p-10">
         <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between border-b border-[var(--border)] pb-4">
@@ -66,7 +59,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
           </p>
           <button
             type="button"
-            onClick={handleRetry}
+            onClick={() => reloadSite()}
             className="mt-2 inline-flex items-center gap-2 rounded-full bg-[var(--fg)] px-6 py-2.5 text-xs font-semibold text-[var(--bg)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -79,18 +72,6 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
         </div>
       </div>
     );
-  }
-
-  const loaderOverlay = (
-    <AnimatePresence>
-      {!introDone && (
-        <StudioLoader key="studio-loader" isReady={Boolean(data)} />
-      )}
-    </AnimatePresence>
-  );
-
-  if (!data) {
-    return loaderOverlay;
   }
 
   const { general, logo, theme, contact, footer } = data.settings;
@@ -106,42 +87,20 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   if (general.maintenanceMode && !data.isAdminAuthenticated) {
-    return (
-      <div className={`min-h-screen bg-[var(--bg)] text-[var(--fg)] ${grainClass} flex flex-col justify-between p-6 md:p-12`}>
-        <header>
-          <button
-            type="button"
-            onClick={() => registerLogoTap()}
-            className="font-logo text-left tracking-tight text-[var(--fg)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-            style={{
-              fontSize: `${Math.max(20, logo.fontSizeHeader)}px`,
-              letterSpacing: logo.letterSpacing,
-              color: resolveLogoColor(logo.color),
-            }}
-          >
-            {logo.text || 'SARAN K'}
-          </button>
-        </header>
-        <main className="mx-auto max-w-2xl py-20">
-          <p className="mb-3 font-mono-tabular text-xs text-[var(--accent)]">Studio Maintenance</p>
-          <h1 className="font-heading text-3xl font-bold tracking-tight md:text-5xl">
-            Archive Temporarily Offline
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-[var(--muted)]">
-            {general.maintenanceMessage || 'Scheduled updates are underway.'}
-          </p>
-        </main>
-        <footer className="border-t border-[var(--border)] pt-6 text-xs text-[var(--muted)]">
-          {footer.copyrightText}
-        </footer>
-      </div>
-    );
+    return <MaintenanceView />;
   }
 
   return (
-    <>
-      {loaderOverlay}
-      <div className={`relative min-h-screen bg-[var(--bg)] text-[var(--fg)] ${grainClass} flex flex-col overflow-x-hidden`}>
+    <div className={`relative min-h-screen bg-[var(--bg)] text-[var(--fg)] ${grainClass} flex flex-col overflow-x-hidden`}>
+      {/* Scroll Progress Hairline */}
+      {theme.animationsEnabled && (
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-[2px] origin-left bg-[var(--accent)]"
+          style={{ scaleX }}
+        />
+      )}
+
       {/* Subtle atmospheric ambient glow inspired by contemporary studio interfaces */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div
@@ -157,7 +116,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
       {/* Floating Centered Glass-Dock Navbar (3-Zone Contract) */}
       <header className="pointer-events-none fixed top-0 right-0 left-0 z-30 flex flex-col items-center px-3 pt-4 sm:px-6 sm:pt-5">
         <motion.div
-          initial={theme.animationsEnabled ? { y: -24, opacity: 0 } : false}
+          initial={theme.animationsEnabled ? { y: -20, opacity: 0 } : false}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
           className="pointer-events-auto flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border border-[var(--border)]/90 bg-[var(--bg)]/80 px-4 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.07)] backdrop-blur-2xl dark:shadow-[0_10px_36px_rgba(0,0,0,0.45)] sm:px-5"
@@ -330,7 +289,16 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
         </AnimatePresence>
       </header>
 
-      <main className="flex-1 pt-20 sm:pt-24">{children}</main>
+      <main className="flex-1 pt-20 sm:pt-24">
+        <motion.div
+          key={location.pathname}
+          initial={theme.animationsEnabled ? { opacity: 0, y: 10 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {children}
+        </motion.div>
+      </main>
 
       {/* Modern Editorial Footer */}
       <footer className="border-t border-[var(--border)] bg-[var(--surface)]/45 backdrop-blur-sm">
@@ -412,6 +380,5 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
         </div>
       )}
     </div>
-    </>
   );
 };

@@ -22,9 +22,9 @@ export const AboutPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-10"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Profile · Saran K</span>
@@ -35,7 +35,13 @@ export const AboutPage: React.FC = () => {
       </motion.div>
 
       {/* Bio + Portrait Split */}
-      <div className="grid grid-cols-1 items-stretch gap-8 border-b border-[var(--border)] py-12 lg:grid-cols-12">
+      <motion.div
+        initial={animate ? { opacity: 0, y: 18 } : false}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="grid grid-cols-1 items-stretch gap-8 border-b border-[var(--border)] py-12 lg:grid-cols-12"
+      >
         <div className="space-y-6 rounded-3xl border border-[var(--border)] bg-[var(--bg)]/85 p-6 backdrop-blur-md sm:p-9 lg:col-span-7">
           <div>
             <h2 className="font-heading text-xl font-bold">Biography</h2>
@@ -54,10 +60,16 @@ export const AboutPage: React.FC = () => {
             fallbackTitle="SARAN K"
           />
         </div>
-      </div>
+      </motion.div>
 
       {/* Skills, Tools, Interests */}
-      <div className="grid grid-cols-1 gap-6 border-b border-[var(--border)] py-12 md:grid-cols-3">
+      <motion.div
+        initial={animate ? { opacity: 0, y: 18 } : false}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="grid grid-cols-1 gap-6 border-b border-[var(--border)] py-12 md:grid-cols-3"
+      >
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/80 p-6 backdrop-blur-sm">
           <h2 className="border-b border-[var(--border)] pb-3 font-heading text-lg font-bold">Disciplines & Skills</h2>
           <ul className="mt-4 space-y-2.5 text-sm text-[var(--fg)]">
@@ -91,7 +103,7 @@ export const AboutPage: React.FC = () => {
             ))}
           </ul>
         </div>
-      </div>
+      </motion.div>
 
       {/* Education & Experience Snapshot */}
       {expData && (
@@ -133,7 +145,13 @@ export const AboutPage: React.FC = () => {
       )}
 
       {/* Achievement Timeline */}
-      <div className="pt-12">
+      <motion.div
+        initial={animate ? { opacity: 0, y: 18 } : false}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.1 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        className="pt-12"
+      >
         <h2 className="mb-6 font-heading text-xl font-bold">Timeline of Milestones</h2>
         <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 px-6 backdrop-blur-sm">
           {about.timeline.map((item, idx) => (
@@ -146,7 +164,7 @@ export const AboutPage: React.FC = () => {
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };

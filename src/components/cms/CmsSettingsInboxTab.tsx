@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCheck, Download, KeyRound, Mail, Plus, Reply, Save, Search, Trash2 } from 'lucide-react';
+import { Check, CheckCheck, Download, Eye, KeyRound, Mail, Plus, Reply, Save, Search, Trash2 } from 'lucide-react';
 import { useSite } from '../../context/SiteContext';
 import { apiRequest } from '../../lib/api';
 import type {
@@ -10,6 +10,7 @@ import type {
   LogoSettings,
   ThemeSettings,
 } from '../../types/cms';
+import { MaintenanceView } from '../MaintenanceView';
 import { MediaUploadButton } from './MediaUploadButton';
 
 export const CmsMessagesTab: React.FC = () => {
@@ -210,6 +211,7 @@ export const CmsSettingsTab: React.FC = () => {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const [previewMaintenance, setPreviewMaintenance] = useState(false);
 
   useEffect(() => {
     if (!data?.settings) return;
@@ -236,7 +238,15 @@ export const CmsSettingsTab: React.FC = () => {
     }
   };
 
-  const applyThemePreset = (preset: 'swiss_paper' | 'obsidian_brutalist' | 'slate_editorial') => {
+  const applyThemePreset = (
+    preset:
+      | 'swiss_paper'
+      | 'obsidian_brutalist'
+      | 'slate_editorial'
+      | 'acid_darkroom'
+      | 'gallery_mono'
+      | 'warm_stone'
+  ) => {
     if (!theme) return;
     if (preset === 'swiss_paper') {
       setTheme({
@@ -260,7 +270,7 @@ export const CmsSettingsTab: React.FC = () => {
         borderColor: '#282724',
         accentColor: '#E6482E',
       });
-    } else {
+    } else if (preset === 'slate_editorial') {
       setTheme({
         ...theme,
         polarity: 'light',
@@ -270,6 +280,39 @@ export const CmsSettingsTab: React.FC = () => {
         mutedColor: '#4B525A',
         borderColor: '#CBD1D8',
         accentColor: '#1D4ED8',
+      });
+    } else if (preset === 'acid_darkroom') {
+      setTheme({
+        ...theme,
+        polarity: 'dark',
+        bgColor: '#0D0F0B',
+        surfaceColor: '#171B14',
+        textColor: '#F2F5EC',
+        mutedColor: '#9AA391',
+        borderColor: '#2A3024',
+        accentColor: '#84CC16',
+      });
+    } else if (preset === 'gallery_mono') {
+      setTheme({
+        ...theme,
+        polarity: 'light',
+        bgColor: '#FAFAFA',
+        surfaceColor: '#EFEFEF',
+        textColor: '#111111',
+        mutedColor: '#5C5C5C',
+        borderColor: '#D4D4D4',
+        accentColor: '#111111',
+      });
+    } else {
+      setTheme({
+        ...theme,
+        polarity: 'light',
+        bgColor: '#EAE5DC',
+        surfaceColor: '#DFD8CC',
+        textColor: '#161411',
+        mutedColor: '#5D574D',
+        borderColor: '#C9C0B1',
+        accentColor: '#B45309',
       });
     }
   };
@@ -432,29 +475,84 @@ export const CmsSettingsTab: React.FC = () => {
       {/* THEME, COLORS & CSS */}
       {section === 'theme' && theme && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2 border border-[var(--border)] bg-[var(--surface)]/35 p-4">
-            <span className="mr-2 text-xs font-bold">Theme Presets:</span>
-            <button
-              type="button"
-              onClick={() => applyThemePreset('swiss_paper')}
-              className="border border-[var(--border)] bg-[#F7F5F0] px-3 py-1.5 text-xs font-semibold text-[#0B0B0B]"
-            >
-              Off-White Swiss Paper
-            </button>
-            <button
-              type="button"
-              onClick={() => applyThemePreset('obsidian_brutalist')}
-              className="border border-[var(--border)] bg-[#0A0A0A] px-3 py-1.5 text-xs font-semibold text-[#F4F2EC]"
-            >
-              Obsidian Neo-Brutalist
-            </button>
-            <button
-              type="button"
-              onClick={() => applyThemePreset('slate_editorial')}
-              className="border border-[var(--border)] bg-[#F2F4F5] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8]"
-            >
-              International Cobalt Print
-            </button>
+          <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/35 p-4">
+            <div className="text-xs font-bold">Studio Theme Presets</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => applyThemePreset('swiss_paper')}
+                className="rounded-full border border-[var(--border)] bg-[#F7F5F0] px-3.5 py-1.5 text-xs font-semibold text-[#0B0B0B]"
+              >
+                Off-White Swiss Paper
+              </button>
+              <button
+                type="button"
+                onClick={() => applyThemePreset('obsidian_brutalist')}
+                className="rounded-full border border-[var(--border)] bg-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold text-[#F4F2EC]"
+              >
+                Obsidian Neo-Brutalist
+              </button>
+              <button
+                type="button"
+                onClick={() => applyThemePreset('slate_editorial')}
+                className="rounded-full border border-[var(--border)] bg-[#F2F4F5] px-3.5 py-1.5 text-xs font-semibold text-[#1D4ED8]"
+              >
+                International Cobalt Print
+              </button>
+              <button
+                type="button"
+                onClick={() => applyThemePreset('acid_darkroom')}
+                className="rounded-full border border-[var(--border)] bg-[#0D0F0B] px-3.5 py-1.5 text-xs font-semibold text-[#84CC16]"
+              >
+                Acid Darkroom
+              </button>
+              <button
+                type="button"
+                onClick={() => applyThemePreset('gallery_mono')}
+                className="rounded-full border border-[var(--border)] bg-[#FAFAFA] px-3.5 py-1.5 text-xs font-semibold text-[#111111]"
+              >
+                Gallery Monochrome
+              </button>
+              <button
+                type="button"
+                onClick={() => applyThemePreset('warm_stone')}
+                className="rounded-full border border-[var(--border)] bg-[#EAE5DC] px-3.5 py-1.5 text-xs font-semibold text-[#B45309]"
+              >
+                Warm Stone Studio
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Accent Swatch Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4">
+            <span className="text-xs font-semibold">Quick Accent Swatches</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { label: 'Swiss Vermilion', hex: '#D9381E' },
+                { label: 'Electric Cobalt', hex: '#2563EB' },
+                { label: 'Acid Lime', hex: '#65A30D' },
+                { label: 'Signal Amber', hex: '#D97706' },
+                { label: 'Ultraviolet', hex: '#7C3AED' },
+                { label: 'Emerald', hex: '#059669' },
+                { label: 'Crimson', hex: '#E11D48' },
+              ].map((sw) => {
+                const active = theme.accentColor?.toLowerCase() === sw.hex.toLowerCase();
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    title={`${sw.label} (${sw.hex})`}
+                    onClick={() => setTheme({ ...theme, accentColor: sw.hex })}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-transform hover:scale-110 ${
+                      active ? 'border-[var(--fg)] ring-2 ring-[var(--fg)]/30' : 'border-black/15'
+                    }`}
+                    style={{ backgroundColor: sw.hex }}
+                  >
+                    {active && <Check className="h-3.5 w-3.5 text-white" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
@@ -466,7 +564,7 @@ export const CmsSettingsTab: React.FC = () => {
               { key: 'borderColor', label: 'Hairline Border' },
               { key: 'accentColor', label: 'Accent Color' },
             ].map((c) => (
-              <div key={c.key} className="border border-[var(--border)] p-3">
+              <div key={c.key} className="rounded-xl border border-[var(--border)] p-3">
                 <label className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">{c.label}</label>
                 <div className="flex items-center gap-2">
                   <input
@@ -484,6 +582,36 @@ export const CmsSettingsTab: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Live Theme Preview Card */}
+          <div
+            className="rounded-2xl border p-5 transition-colors"
+            style={{
+              backgroundColor: theme.bgColor,
+              borderColor: theme.borderColor,
+              color: theme.textColor,
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="font-mono-tabular text-[11px]" style={{ color: theme.accentColor }}>
+                  Live Palette Preview · {theme.polarity === 'dark' ? 'Dark Canvas' : 'Light Canvas'}
+                </div>
+                <div className="mt-1 font-heading text-lg font-bold">
+                  SARAN K — Multidisciplinary Studio
+                </div>
+                <p className="mt-1 text-xs" style={{ color: theme.mutedColor }}>
+                  Typography, surface contrast, hairline borders, and accent call-to-actions update live when published.
+                </p>
+              </div>
+              <div
+                className="rounded-full px-4 py-2 text-xs font-semibold text-white"
+                style={{ backgroundColor: theme.accentColor }}
+              >
+                Sample Accent CTA
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -643,22 +771,64 @@ export const CmsSettingsTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="border border-[var(--border)] p-4">
-            <label className="flex items-center gap-2 text-sm font-bold">
-              <input
-                type="checkbox"
-                checked={general.maintenanceMode}
-                onChange={(e) => setGeneral({ ...general, maintenanceMode: e.target.checked })}
+          <div className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/30 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-sm font-bold">
+                <input
+                  type="checkbox"
+                  checked={general.maintenanceMode}
+                  onChange={(e) => setGeneral({ ...general, maintenanceMode: e.target.checked })}
+                />
+                Enable Website Maintenance Mode
+              </label>
+              <button
+                type="button"
+                onClick={() => setPreviewMaintenance(true)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-4 py-1.5 text-xs font-semibold text-[var(--fg)] hover:border-[var(--fg)]"
+              >
+                <Eye className="h-3.5 w-3.5" /> Preview Maintenance Screen
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--muted)]">
+                  Maintenance Page Heading
+                </label>
+                <input
+                  type="text"
+                  value={general.maintenanceTitle || ''}
+                  onChange={(e) => setGeneral({ ...general, maintenanceTitle: e.target.value })}
+                  placeholder="Archive Temporarily Offline"
+                  className="w-full border border-[var(--border)] bg-[var(--surface)]/50 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--muted)]">
+                  Expected Return / ETA
+                </label>
+                <input
+                  type="text"
+                  value={general.maintenanceEta || ''}
+                  onChange={(e) => setGeneral({ ...general, maintenanceEta: e.target.value })}
+                  placeholder="e.g., Back online Friday 18:00"
+                  className="w-full border border-[var(--border)] bg-[var(--surface)]/50 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--muted)]">
+                Maintenance Notice Message
+              </label>
+              <textarea
+                rows={2}
+                value={general.maintenanceMessage}
+                onChange={(e) => setGeneral({ ...general, maintenanceMessage: e.target.value })}
+                placeholder="Maintenance screen message"
+                className="w-full border border-[var(--border)] bg-[var(--surface)]/50 px-3 py-2 text-xs"
               />
-              Enable Website Maintenance Mode
-            </label>
-            <input
-              type="text"
-              value={general.maintenanceMessage}
-              onChange={(e) => setGeneral({ ...general, maintenanceMessage: e.target.value })}
-              placeholder="Maintenance screen message"
-              className="mt-3 w-full border border-[var(--border)] bg-[var(--surface)]/50 px-3 py-2 text-xs"
-            />
+            </div>
           </div>
 
           <button
@@ -834,6 +1004,14 @@ export const CmsSettingsTab: React.FC = () => {
               <Download className="h-4 w-4" /> Download Database Backup
             </a>
           </div>
+        </div>
+      )}
+      {previewMaintenance && general && (
+        <div className="fixed inset-0 z-[80] overflow-y-auto">
+          <MaintenanceView
+            previewGeneral={general}
+            onClosePreview={() => setPreviewMaintenance(false)}
+          />
         </div>
       )}
     </div>

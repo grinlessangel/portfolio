@@ -22,9 +22,9 @@ export const MusicPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Sound & Composition</span>
@@ -44,8 +44,16 @@ export const MusicPage: React.FC = () => {
         </div>
       ) : (
         <div className="mt-10 space-y-8">
-          {releases.map((rel) => (
-            <AudioReleasePlayer key={rel.id} release={rel} />
+          {releases.map((rel, idx) => (
+            <motion.div
+              key={rel.id}
+              initial={animate ? { opacity: 0, y: 16 } : false}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.4, delay: Math.min(idx * 0.06, 0.2), ease: [0.16, 1, 0.3, 1] }}
+            >
+              <AudioReleasePlayer release={rel} />
+            </motion.div>
           ))}
         </div>
       )}

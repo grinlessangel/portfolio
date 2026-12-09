@@ -1,8 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ExternalLink, Inbox, Moon, Sparkles, Sun, Zap } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  ExternalLink,
+  Eye,
+  Inbox,
+  Moon,
+  Palette,
+  Rocket,
+  Sparkles,
+  Sun,
+  Zap,
+} from 'lucide-react';
 import { useSite } from '../../context/SiteContext';
 import { apiRequest } from '../../lib/api';
-import type { ContactMessage } from '../../types/cms';
+import type { ContactMessage, Project } from '../../types/cms';
+import { MaintenanceView } from '../MaintenanceView';
 
 export type CmsTabId =
   | 'overview'
@@ -40,23 +53,46 @@ interface OverviewResponse {
   }>;
 }
 
+const ACCENT_SWATCHES = [
+  { name: 'Swiss Vermilion', hex: '#D9381E' },
+  { name: 'Electric Cobalt', hex: '#2563EB' },
+  { name: 'Acid Lime', hex: '#65A30D' },
+  { name: 'Signal Amber', hex: '#D97706' },
+  { name: 'Ultraviolet', hex: '#7C3AED' },
+  { name: 'Emerald', hex: '#059669' },
+  { name: 'Crimson', hex: '#E11D48' },
+];
+
+const AVAILABILITY_PRESETS = [
+  'Available for select commissions & studio collaborations.',
+  'Open for Q2/Q3 design & creative coding projects.',
+  'Booked this month — accepting inquiries for next month.',
+  'Limited studio hours during university semester.',
+];
+
 export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }> = ({
   onNavigateTab,
 }) => {
   const { data, colorMode, toggleColorMode, reloadSite, showToast } = useSite();
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [latestMessages, setLatestMessages] = useState<ContactMessage[]>([]);
+  const [draftProjects, setDraftProjects] = useState<Project[]>([]);
   const [activityFilter, setActivityFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [customAccent, setCustomAccent] = useState('#D9381E');
+  const [availabilityDraft, setAvailabilityDraft] = useState('');
+  const [previewMaintenance, setPreviewMaintenance] = useState(false);
 
   const loadOverview = async () => {
-    const [ov, msgs] = await Promise.all([
+    const [ov, msgs, projRes] = await Promise.all([
       apiRequest<OverviewResponse>('/api/admin/overview'),
       apiRequest<{ messages: ContactMessage[] }>('/api/admin/messages').catch(() => ({ messages: [] })),
+      apiRequest<{ projects: Project[] }>('/api/admin/projects').catch(() => ({ projects: [] })),
     ]);
     setOverview(ov);
     setLatestMessages(msgs.messages.slice(0, 3));
+    setDraftProjects(projRes.projects.filter((p) => p.status === 'draft'));
   };
 
   useEffect(() => {
@@ -64,6 +100,15 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (data?.settings?.theme?.accentColor) {
+      setCustomAccent(data.settings.theme.accentColor);
+    }
+    if (data?.settings?.contact?.availabilityText !== undefined) {
+      setAvailabilityDraft(data.settings.contact.availabilityText);
+    }
+  }, [data?.settings?.theme?.accentColor, data?.settings?.contact?.availabilityText]);
 
   if (loading || !overview) {
     return (
@@ -81,6 +126,7 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
   const { stats } = overview;
   const theme = data?.settings?.theme;
   const general = data?.settings?.general;
+  const contact = data?.settings?.contact;
 
   const toggleDefaultPolarity = async () => {
     if (!theme) return;
@@ -153,9 +199,84 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
         body: JSON.stringify({ ...theme, animationsEnabled: nextAnim }),
       });
       await reloadSite();
-      showToast(nextAnim ? 'Motion reveal animations enabled.' : 'Motion animations disabled.');
+      showToast(nextAnim ? 'Editorial animations enabled.' : 'Motion animations disabled.');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Unable to toggle animations.');
+    } finally {
+      setTogglingKey(null);
+    }
+  };
+
+  const updateAccentColor = async (hex: string, label?: string) => {
+    if (!theme) return;
+    setTogglingKey('accent');
+    try {
+      await apiRequest('/api/admin/settings/theme', {
+        method: 'PUT',
+        body: JSON.stringify({ ...theme, accentColor: hex }),
+      });
+      setCustomAccent(hex);
+      await reloadSite();
+      await loadOverview();
+      showToast(`Accent color updated${label ? ` to ${label}` : ''}.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update accent color.');
+    } finally {
+      setTogglingKey(null);
+    }
+  };
+
+  const saveAvailability = async () => {
+    if (!contact) return;
+    setTogglingKey('availability');
+    try {
+      await apiRequest('/api/admin/settings/contact', {
+        method: 'PUT',
+        body: JSON.stringify({ ...contact, availabilityText: availabilityDraft }),
+      });
+      await reloadSite();
+      await loadOverview();
+      showToast('Client availability status updated.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to update availability.');
+    } finally {
+      setTogglingKey(null);
+    }
+  };
+
+  const publishDraftProject = async (project: Project) => {
+    setTogglingKey(`draft-${project.id}`);
+    try {
+      await apiRequest(`/api/admin/projects/${project.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: project.title,
+          slug: project.slug,
+          summary: project.summary,
+          descriptionHtml: project.descriptionHtml,
+          thumbnailUrl: project.thumbnailUrl,
+          videoUrl: project.videoUrl,
+          tools: project.tools,
+          projectDate: project.projectDate,
+          externalUrl: project.externalUrl,
+          repoUrl: project.repoUrl,
+          client: project.client,
+          role: project.role,
+          status: 'published',
+          featured: project.featured,
+          categoryIds: project.categories.map((c) => c.id),
+          media: project.media.map((m) => ({
+            mediaType: m.media_type,
+            url: m.url,
+            caption: m.caption,
+          })),
+        }),
+      });
+      await reloadSite();
+      await loadOverview();
+      showToast(`Published "${project.title}" to the live portfolio.`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to publish project.');
     } finally {
       setTogglingKey(null);
     }
@@ -221,7 +342,7 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
               {overview.maintenanceMode ? 'Maintenance Screen Active' : 'Public Portfolio Live'}
             </h2>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              Manage default site polarity, publishing status, motion preferences, and live archive content.
+              Control site polarity, live accent color, maintenance mode, motion settings, and draft releases.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -233,6 +354,13 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
             >
               Open Live Tab <ExternalLink className="h-3.5 w-3.5" />
             </a>
+            <button
+              type="button"
+              onClick={() => setPreviewMaintenance(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-semibold text-[var(--fg)] transition-colors hover:border-[var(--fg)]"
+            >
+              <Eye className="h-3.5 w-3.5" /> Preview Maintenance
+            </button>
             <button
               type="button"
               onClick={() => onNavigateTab('settings')}
@@ -302,13 +430,62 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
             className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left transition-colors hover:border-[var(--fg)] disabled:opacity-50"
           >
             <div>
-              <div className="text-xs font-semibold text-[var(--fg)]">Blur-Reveal Motion</div>
+              <div className="text-xs font-semibold text-[var(--fg)]">Editorial Motion</div>
               <div className="font-mono-tabular text-[11px] text-[var(--muted)]">
                 {theme?.animationsEnabled ? 'Enabled' : 'Reduced / Static'}
               </div>
             </div>
             <Sparkles className="h-4 w-4 text-[var(--accent)]" />
           </button>
+        </div>
+
+        {/* 1-Click Live Accent Color Switcher */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--fg)]">
+              <Palette className="h-3.5 w-3.5 text-[var(--accent)]" /> Live Accent Color
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {ACCENT_SWATCHES.map((swatch) => {
+                const isActive = theme?.accentColor?.toLowerCase() === swatch.hex.toLowerCase();
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    disabled={togglingKey === 'accent'}
+                    onClick={() => updateAccentColor(swatch.hex, swatch.name)}
+                    title={`${swatch.name} (${swatch.hex})`}
+                    aria-label={`Set accent color to ${swatch.name}`}
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-transform hover:scale-110 ${
+                      isActive ? 'border-[var(--fg)] ring-2 ring-[var(--fg)]/30' : 'border-black/15'
+                    }`}
+                    style={{ backgroundColor: swatch.hex }}
+                  >
+                    {isActive && <Check className="h-3.5 w-3.5 text-white" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={customAccent}
+              onChange={(e) => setCustomAccent(e.target.value)}
+              aria-label="Custom accent color picker"
+              className="h-8 w-10 cursor-pointer rounded border border-[var(--border)] bg-transparent p-0.5"
+            />
+            <span className="font-mono-tabular text-xs text-[var(--muted)]">{customAccent.toUpperCase()}</span>
+            <button
+              type="button"
+              disabled={togglingKey === 'accent'}
+              onClick={() => updateAccentColor(customAccent)}
+              className="rounded-full bg-[var(--fg)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              Apply
+            </button>
+          </div>
         </div>
       </div>
 
@@ -367,6 +544,94 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
           <span>Social ({stats.socialPostsCount})</span>
           <span>·</span>
           <span>Custom Pages ({stats.pagesCount})</span>
+        </div>
+      </div>
+
+      {/* Client Availability Quick Editor & Drafts Radar */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-5 lg:col-span-6">
+          <div className="border-b border-[var(--border)] pb-3">
+            <h3 className="font-heading text-base font-bold">Client Availability Status</h3>
+            <p className="mt-0.5 text-xs text-[var(--muted)]">
+              Displayed on the Contact page and Maintenance notice.
+            </p>
+          </div>
+          <div className="mt-4 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={availabilityDraft}
+                onChange={(e) => setAvailabilityDraft(e.target.value)}
+                placeholder="e.g., Available for Q2/Q3 commissions"
+                className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)]/50 px-3.5 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--fg)]"
+              />
+              <button
+                type="button"
+                disabled={togglingKey === 'availability'}
+                onClick={saveAvailability}
+                className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                Update Status
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {AVAILABILITY_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setAvailabilityDraft(preset)}
+                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)]/40 px-2.5 py-1 text-left text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--fg)] hover:text-[var(--fg)]"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-5 lg:col-span-6">
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div>
+              <h3 className="font-heading text-base font-bold">Drafts Radar ({draftProjects.length})</h3>
+              <p className="mt-0.5 text-xs text-[var(--muted)]">
+                Unpublished projects ready for final review or launch.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('projects')}
+              className="text-xs font-semibold text-[var(--accent)] hover:underline"
+            >
+              Manage All
+            </button>
+          </div>
+
+          {draftProjects.length === 0 ? (
+            <p className="py-6 text-xs text-[var(--muted)]">
+              All projects are currently published live.
+            </p>
+          ) : (
+            <div className="mt-3 divide-y divide-[var(--border)]">
+              {draftProjects.slice(0, 4).map((proj) => (
+                <div key={proj.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[var(--fg)]">{proj.title}</div>
+                    <div className="font-mono-tabular text-[11px] text-[var(--muted)]">
+                      {proj.projectDate || 'No date'} · {proj.role || 'Multidisciplinary'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingKey === `draft-${proj.id}`}
+                    onClick={() => publishDraftProject(proj)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--fg)] px-3 py-1.5 text-[11px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Rocket className="h-3 w-3" /> Publish Live
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -484,6 +749,12 @@ export const CmsOverviewTab: React.FC<{ onNavigateTab: (tab: CmsTabId) => void }
           </div>
         </div>
       </div>
+
+      {previewMaintenance && (
+        <div className="fixed inset-0 z-[80] overflow-y-auto">
+          <MaintenanceView onClosePreview={() => setPreviewMaintenance(false)} />
+        </div>
+      )}
     </div>
   );
 };

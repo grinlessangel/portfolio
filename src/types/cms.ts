@@ -5,6 +5,8 @@ export interface GeneralSettings {
   ogImage: string;
   faviconUrl: string;
   maintenanceMode: boolean;
+  maintenanceTitle?: string;
+  maintenanceEta?: string;
   maintenanceMessage: string;
 }
 

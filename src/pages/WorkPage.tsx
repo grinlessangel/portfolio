@@ -39,9 +39,9 @@ export const WorkPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Projects & Experiments</span>
@@ -139,49 +139,56 @@ export const WorkPage: React.FC = () => {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <Link
+            {projects.map((project, idx) => (
+              <motion.div
                 key={project.id}
-                to={`/work/${project.slug}`}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/60 hover:shadow-[0_14px_38px_rgba(0,0,0,0.06)]"
+                initial={animate ? { opacity: 0, y: 16 } : false}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.2), ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]">
-                  <MediaFallback
-                    src={project.thumbnailUrl}
-                    alt={project.title}
-                    aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                    fallbackTitle={project.title}
-                  />
-                </div>
-                <div className="flex flex-1 flex-col justify-between p-6">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono-tabular text-xs text-[var(--muted)]">
-                      <span>{project.projectDate}</span>
-                      {project.categories.map((cat) => (
-                        <React.Fragment key={cat.id}>
-                          <span aria-hidden="true">·</span>
-                          <span>{cat.name}</span>
-                        </React.Fragment>
-                      ))}
+                <Link
+                  to={`/work/${project.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/60 hover:shadow-[0_14px_38px_rgba(0,0,0,0.06)]"
+                >
+                  <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]">
+                    <MediaFallback
+                      src={project.thumbnailUrl}
+                      alt={project.title}
+                      aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      fallbackTitle={project.title}
+                    />
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between p-6">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono-tabular text-xs text-[var(--muted)]">
+                        <span>{project.projectDate}</span>
+                        {project.categories.map((cat) => (
+                          <React.Fragment key={cat.id}>
+                            <span aria-hidden="true">·</span>
+                            <span>{cat.name}</span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                      <h2 className="mt-2 font-heading text-xl font-bold tracking-tight text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                        {project.title}
+                      </h2>
+                      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--muted)]">
+                        {project.summary}
+                      </p>
                     </div>
-                    <h2 className="mt-2 font-heading text-xl font-bold tracking-tight text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
-                      {project.title}
-                    </h2>
-                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--muted)]">
-                      {project.summary}
-                    </p>
-                  </div>
 
-                  <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5 text-xs">
-                    <span className="truncate text-[var(--muted)]">
-                      {project.tools.slice(0, 3).join(' / ')}
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent)]">
-                      View <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
+                    <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5 text-xs">
+                      <span className="truncate text-[var(--muted)]">
+                        {project.tools.slice(0, 3).join(' / ')}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--accent)]">
+                        View <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </Link>
+                </Link>
+              </motion.div>
             ))}
           </div>
         )}

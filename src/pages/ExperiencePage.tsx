@@ -27,9 +27,9 @@ export const ExperiencePage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Practice & Collaborations</span>
@@ -54,9 +54,13 @@ export const ExperiencePage: React.FC = () => {
               <p className="text-sm text-[var(--muted)]">No experience entries recorded yet.</p>
             ) : (
               <div className="space-y-5">
-                {experience.map((item) => (
-                  <div
+                {experience.map((item, idx) => (
+                  <motion.div
                     key={item.id}
+                    initial={animate ? { opacity: 0, y: 16 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.2), ease: [0.16, 1, 0.3, 1] }}
                     className="grid grid-cols-1 gap-6 rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 p-6 backdrop-blur-sm lg:grid-cols-12"
                   >
                     <div className="lg:col-span-3">
@@ -97,7 +101,7 @@ export const ExperiencePage: React.FC = () => {
                         />
                       </div>
                     )}
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             )}
@@ -112,8 +116,15 @@ export const ExperiencePage: React.FC = () => {
               <p className="text-sm text-[var(--muted)]">No education entries recorded yet.</p>
             ) : (
               <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-                {education.map((edu) => (
-                  <div key={edu.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/45 p-6 backdrop-blur-sm sm:p-7">
+                {education.map((edu, idx) => (
+                  <motion.div
+                    key={edu.id}
+                    initial={animate ? { opacity: 0, y: 16 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.4, delay: Math.min(idx * 0.06, 0.2), ease: [0.16, 1, 0.3, 1] }}
+                    className="rounded-2xl border border-[var(--border)] bg-[var(--surface)]/45 p-6 backdrop-blur-sm sm:p-7"
+                  >
                     <div className="font-mono-tabular text-xs text-[var(--muted)]">
                       {edu.start_date} — {edu.end_date}
                     </div>
@@ -129,7 +140,7 @@ export const ExperiencePage: React.FC = () => {
                         ))}
                       </ul>
                     )}
-                  </div>
+                  </motion.div>
                 ))}
               </div>
             )}

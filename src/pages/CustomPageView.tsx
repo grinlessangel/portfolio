@@ -55,9 +55,9 @@ export const CustomPageView: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.header
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">{page.title}</span>

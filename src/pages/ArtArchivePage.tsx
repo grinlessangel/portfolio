@@ -48,9 +48,9 @@ export const ArtArchivePage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Traditional & Digital Works</span>
@@ -88,9 +88,13 @@ export const ArtArchivePage: React.FC = () => {
         </div>
       ) : (
         <div className="mt-10 columns-1 gap-8 space-y-8 sm:columns-2 lg:columns-3">
-          {filtered.map((art) => (
-            <figure
+          {filtered.map((art, idx) => (
+            <motion.figure
               key={art.id}
+              initial={animate ? { opacity: 0, y: 16 } : false}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.08 }}
+              transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.2), ease: [0.16, 1, 0.3, 1] }}
               className="break-inside-avoid rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 p-4 backdrop-blur-sm transition-all duration-300 hover:border-[var(--fg)]/55"
             >
               <button
@@ -121,7 +125,7 @@ export const ArtArchivePage: React.FC = () => {
                   )}
                 </figcaption>
               </button>
-            </figure>
+            </motion.figure>
           ))}
         </div>
       )}

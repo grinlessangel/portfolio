@@ -22,8 +22,8 @@ export const HomePage: React.FC = () => {
         ? 'text-right items-end'
         : 'text-left items-start';
 
-  const revealInitial = animate ? { opacity: 0, filter: 'blur(16px)', y: 18 } : false;
-  const revealAnimate = { opacity: 1, filter: 'blur(0px)', y: 0 };
+  const revealInitial = animate ? { opacity: 0, y: 16 } : false;
+  const revealAnimate = { opacity: 1, y: 0 };
 
   const renderSection = (sectionKey: string) => {
     if (home.visibleSections && home.visibleSections[sectionKey] === false) return null;
@@ -46,7 +46,7 @@ export const HomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => registerLogoTap()}
-                  className="font-logo cursor-pointer leading-[0.88] tracking-tighter text-[var(--fg)] transition-transform duration-300 hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                  className="group relative inline-block cursor-pointer pb-2 leading-[0.88] tracking-tighter text-[var(--fg)] transition-transform duration-300 hover:translate-x-1 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
                   style={{
                     fontFamily: 'var(--font-logo)',
                     fontSize: `clamp(3rem, 9.2vw, ${logo.fontSizeDesktop || 96}px)`,
@@ -54,7 +54,11 @@ export const HomePage: React.FC = () => {
                     color: resolveLogoColor(logo.color),
                   }}
                 >
-                  {logo.text || 'SARAN K'}
+                  <span>{logo.text || 'SARAN K'}</span>
+                  <span
+                    aria-hidden="true"
+                    className="block h-[3px] w-full origin-left scale-x-0 bg-[var(--accent)] transition-transform duration-500 ease-out group-hover:scale-x-100"
+                  />
                 </button>
               </motion.div>
 
@@ -123,6 +127,37 @@ export const HomePage: React.FC = () => {
                 </motion.div>
               </div>
             </div>
+
+            {/* Editorial Discipline Marquee Strip */}
+            {home.roles.length > 0 && (
+              <div className="overflow-hidden border-t border-[var(--border)] bg-[var(--surface)]/45 py-3">
+                {animate ? (
+                  <div className="animate-studio-marquee flex w-max items-center gap-8 px-4 font-mono-tabular text-xs tracking-wide text-[var(--muted)]">
+                    {[...home.roles, ...home.roles, ...home.roles].map((role, idx) => (
+                      <React.Fragment key={idx}>
+                        <span className="whitespace-nowrap text-[var(--fg)]">{role}</span>
+                        <span aria-hidden="true" className="text-[var(--accent)]">
+                          ·
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-5 gap-y-1 px-4 font-mono-tabular text-xs text-[var(--muted)] sm:px-8">
+                    {home.roles.map((role, idx) => (
+                      <React.Fragment key={idx}>
+                        <span className="text-[var(--fg)]">{role}</span>
+                        {idx < home.roles.length - 1 && (
+                          <span aria-hidden="true" className="text-[var(--accent)]">
+                            ·
+                          </span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         );
 
@@ -154,47 +189,53 @@ export const HomePage: React.FC = () => {
                   {featuredProjects.map((project, idx) => {
                     const wide = idx === 0 || idx === 3;
                     return (
-                      <Link
+                      <motion.div
                         key={project.id}
-                        to={`/work/${project.slug}`}
-                        className={`group flex flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/60 hover:shadow-[0_16px_44px_rgba(0,0,0,0.06)] ${
-                          wide ? 'md:col-span-7' : 'md:col-span-5'
-                        }`}
+                        initial={animate ? { opacity: 0, y: 18 } : false}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, amount: 0.1 }}
+                        transition={{ duration: 0.45, delay: Math.min(idx * 0.06, 0.24), ease: [0.16, 1, 0.3, 1] }}
+                        className={wide ? 'md:col-span-7' : 'md:col-span-5'}
                       >
-                        <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]">
-                          <MediaFallback
-                            src={project.thumbnailUrl}
-                            alt={project.title}
-                            aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                            fallbackTitle={project.title}
-                          />
-                        </div>
-                        <div className="flex flex-1 flex-col justify-between p-6 sm:p-7">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs text-[var(--muted)]">
-                              <span>{project.projectDate}</span>
-                              {project.categories.slice(0, 3).map((cat) => (
-                                <React.Fragment key={cat.id}>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{cat.name}</span>
-                                </React.Fragment>
-                              ))}
+                        <Link
+                          to={`/work/${project.slug}`}
+                          className="group flex h-full flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--bg)]/85 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/60 hover:shadow-[0_16px_44px_rgba(0,0,0,0.06)]"
+                        >
+                          <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]">
+                            <MediaFallback
+                              src={project.thumbnailUrl}
+                              alt={project.title}
+                              aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                              fallbackTitle={project.title}
+                            />
+                          </div>
+                          <div className="flex flex-1 flex-col justify-between p-6 sm:p-7">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs text-[var(--muted)]">
+                                <span>{project.projectDate}</span>
+                                {project.categories.slice(0, 3).map((cat) => (
+                                  <React.Fragment key={cat.id}>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{cat.name}</span>
+                                  </React.Fragment>
+                                ))}
+                              </div>
+                              <h3 className="mt-2.5 font-heading text-xl font-bold tracking-tight text-[var(--fg)] transition-colors group-hover:text-[var(--accent)] sm:text-2xl">
+                                {project.title}
+                              </h3>
+                              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--muted)]">
+                                {project.summary}
+                              </p>
                             </div>
-                            <h3 className="mt-2.5 font-heading text-xl font-bold tracking-tight text-[var(--fg)] transition-colors group-hover:text-[var(--accent)] sm:text-2xl">
-                              {project.title}
-                            </h3>
-                            <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--muted)]">
-                              {project.summary}
-                            </p>
+                            <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5 text-xs font-medium text-[var(--fg)]">
+                              <span>{project.role || 'Multidisciplinary'}</span>
+                              <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] transition-transform group-hover:translate-x-0.5">
+                                Case Study <ArrowRight className="h-3.5 w-3.5" />
+                              </span>
+                            </div>
                           </div>
-                          <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5 text-xs font-medium text-[var(--fg)]">
-                            <span>{project.role || 'Multidisciplinary'}</span>
-                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] transition-transform group-hover:translate-x-0.5">
-                              Case Study <ArrowRight className="h-3.5 w-3.5" />
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
+                        </Link>
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -223,30 +264,37 @@ export const HomePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {featuredArtwork.slice(0, 4).map((art) => (
-                  <Link
+                {featuredArtwork.slice(0, 4).map((art, idx) => (
+                  <motion.div
                     key={art.id}
-                    to="/art"
-                    className="group overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]/90 p-3.5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/55"
+                    initial={animate ? { opacity: 0, y: 18 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.45, delay: Math.min(idx * 0.06, 0.24), ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <div className="overflow-hidden rounded-xl bg-[var(--surface)]">
-                      <MediaFallback
-                        src={art.image_url}
-                        alt={art.title}
-                        aspectClass="aspect-[3/4] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                        fallbackTitle={art.title}
-                      />
-                    </div>
-                    <div className="px-1 pt-3.5 pb-1">
-                      <div className="font-mono-tabular text-xs text-[var(--muted)]">
-                        {art.year} · {art.collection}
+                    <Link
+                      to="/art"
+                      className="group block h-full overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]/90 p-3.5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/55"
+                    >
+                      <div className="overflow-hidden rounded-xl bg-[var(--surface)]">
+                        <MediaFallback
+                          src={art.image_url}
+                          alt={art.title}
+                          aspectClass="aspect-[3/4] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                          fallbackTitle={art.title}
+                        />
                       </div>
-                      <h3 className="mt-1 font-heading text-base font-bold text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
-                        {art.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-[var(--muted)]">{art.medium}</p>
-                    </div>
-                  </Link>
+                      <div className="px-1 pt-3.5 pb-1">
+                        <div className="font-mono-tabular text-xs text-[var(--muted)]">
+                          {art.year} · {art.collection}
+                        </div>
+                        <h3 className="mt-1 font-heading text-base font-bold text-[var(--fg)] transition-colors group-hover:text-[var(--accent)]">
+                          {art.title}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-[var(--muted)]">{art.medium}</p>
+                      </div>
+                    </Link>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -273,8 +321,16 @@ export const HomePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {featuredMusic.slice(0, 2).map((rel) => (
-                  <AudioReleasePlayer key={rel.id} release={rel} compact />
+                {featuredMusic.slice(0, 2).map((rel, idx) => (
+                  <motion.div
+                    key={rel.id}
+                    initial={animate ? { opacity: 0, y: 18 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.45, delay: Math.min(idx * 0.08, 0.24), ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <AudioReleasePlayer release={rel} compact />
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -301,40 +357,47 @@ export const HomePage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                {featuredSocialPosts.slice(0, 3).map((post) => (
-                  <Link
+                {featuredSocialPosts.slice(0, 3).map((post, idx) => (
+                  <motion.div
                     key={post.id}
-                    to="/social"
-                    className="group flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/90 p-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/55"
+                    initial={animate ? { opacity: 0, y: 18 } : false}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.1 }}
+                    transition={{ duration: 0.45, delay: Math.min(idx * 0.06, 0.24), ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <div>
-                      <div className="mb-3 flex items-center justify-between font-mono-tabular text-xs text-[var(--muted)]">
-                        <span>
-                          {post.platform} · {post.author_handle}
-                        </span>
-                        {post.pinned && <span className="font-semibold text-[var(--accent)]">Pinned</span>}
-                      </div>
-                      {post.thumbnail_url && (
-                        <div className="mb-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                          <MediaFallback
-                            src={post.thumbnail_url}
-                            alt={post.caption.slice(0, 60)}
-                            aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                          />
+                    <Link
+                      to="/social"
+                      className="group flex h-full flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/90 p-5 backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--fg)]/55"
+                    >
+                      <div>
+                        <div className="mb-3 flex items-center justify-between font-mono-tabular text-xs text-[var(--muted)]">
+                          <span>
+                            {post.platform} · {post.author_handle}
+                          </span>
+                          {post.pinned && <span className="font-semibold text-[var(--accent)]">Pinned</span>}
                         </div>
-                      )}
-                      <p className="text-sm leading-relaxed text-[var(--fg)]">{post.caption}</p>
-                    </div>
-                    <div className="mt-4 border-t border-[var(--border)] pt-3 font-mono-tabular text-xs text-[var(--muted)]">
-                      {post.source_type === 'official_embed'
-                        ? 'Official Embed'
-                        : post.source_type === 'api_synced'
-                          ? 'Official API Sync'
-                          : 'Studio Archive'}
-                      {' · '}
-                      {new Date(post.published_at).toLocaleDateString()}
-                    </div>
-                  </Link>
+                        {post.thumbnail_url && (
+                          <div className="mb-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                            <MediaFallback
+                              src={post.thumbnail_url}
+                              alt={post.caption.slice(0, 60)}
+                              aspectClass="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            />
+                          </div>
+                        )}
+                        <p className="text-sm leading-relaxed text-[var(--fg)]">{post.caption}</p>
+                      </div>
+                      <div className="mt-4 border-t border-[var(--border)] pt-3 font-mono-tabular text-xs text-[var(--muted)]">
+                        {post.source_type === 'official_embed'
+                          ? 'Official Embed'
+                          : post.source_type === 'api_synced'
+                            ? 'Official API Sync'
+                            : 'Studio Archive'}
+                        {' · '}
+                        {new Date(post.published_at).toLocaleDateString()}
+                      </div>
+                    </Link>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -345,7 +408,13 @@ export const HomePage: React.FC = () => {
         return (
           <section key="contact_cta" className="py-16 sm:py-24">
             <div className="mx-auto max-w-[1440px] px-4 sm:px-8">
-              <div className="relative grid grid-cols-1 items-center gap-8 overflow-hidden rounded-3xl border border-[var(--fg)] bg-[var(--fg)] p-8 text-[var(--bg)] shadow-2xl sm:p-14 lg:grid-cols-12">
+              <motion.div
+                initial={animate ? { opacity: 0, y: 20 } : false}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                className="relative grid grid-cols-1 items-center gap-8 overflow-hidden rounded-3xl border border-[var(--fg)] bg-[var(--fg)] p-8 text-[var(--bg)] shadow-2xl sm:p-14 lg:grid-cols-12"
+              >
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full opacity-25 blur-[100px]"
@@ -368,7 +437,7 @@ export const HomePage: React.FC = () => {
                     Send an Inquiry <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </section>
         );

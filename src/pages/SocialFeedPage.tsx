@@ -53,9 +53,9 @@ export const SocialFeedPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:py-16">
       <motion.div
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="border-b border-[var(--border)] pb-8"
       >
         <span className="font-mono-tabular text-xs text-[var(--accent)]">Live Studio Activity</span>
@@ -114,15 +114,19 @@ export const SocialFeedPage: React.FC = () => {
         </div>
       ) : (
         <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {filteredPosts.map((post) => {
+          {filteredPosts.map((post, idx) => {
             const officialIframe =
               post.source_type === 'official_embed'
                 ? resolveOfficialEmbedSrc(post.platform, post.post_url, post.embed_url)
                 : null;
 
             return (
-              <article
+              <motion.article
                 key={post.id}
+                initial={animate ? { opacity: 0, y: 16 } : false}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.2), ease: [0.16, 1, 0.3, 1] }}
                 className="flex flex-col justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg)]/85 p-5 backdrop-blur-sm transition-all hover:border-[var(--fg)]/50"
               >
                 <div>
@@ -178,7 +182,7 @@ export const SocialFeedPage: React.FC = () => {
                     </a>
                   )}
                 </div>
-              </article>
+              </motion.article>
             );
           })}
         </div>

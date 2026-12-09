@@ -80,9 +80,9 @@ export const ProjectDetailPage: React.FC = () => {
       </Link>
 
       <motion.header
-        initial={animate ? { opacity: 0, filter: 'blur(12px)', y: 14 } : false}
-        animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        initial={animate ? { opacity: 0, y: 14 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         className="mt-6 border-b border-[var(--border)] pb-8"
       >
         <div className="flex flex-wrap items-center gap-2 font-mono-tabular text-xs text-[var(--muted)]">
