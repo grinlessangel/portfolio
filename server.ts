@@ -1,23 +1,13 @@
 import 'dotenv/config';
-import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { syncEnvAdminIfConfigured } from './server/auth.ts';
-import { initDatabase } from './server/db.ts';
-import { registerRoutes } from './server/routes.ts';
+import express from 'express';
+import { createApp } from './server/app.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 
 async function startServer(): Promise<void> {
-  initDatabase();
-  syncEnvAdminIfConfigured();
-
-  const app = express();
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '4mb' }));
-  app.use(express.urlencoded({ extended: true }));
-
-  registerRoutes(app);
+  const app = await createApp();
 
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {

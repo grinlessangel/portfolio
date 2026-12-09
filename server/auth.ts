@@ -60,8 +60,84 @@ export function verifyPassword(password: string, storedHash: string, salt: strin
   return crypto.timingSafeEqual(a, b);
 }
 
-function hashToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
+function getSessionSecret(): string {
+  const explicit = (process.env.SESSION_SECRET || '').trim();
+  if (explicit) return explicit;
+
+  const envPass = (process.env.ADMIN_PASSWORD || '').trim();
+  if (envPass) {
+    const envUser = (process.env.ADMIN_USERNAME || 'saran').trim();
+    return crypto
+      .createHash('sha256')
+      .update(`saran-portfolio-session:${envUser}:${envPass}`)
+      .digest('hex');
+  }
+
+  const stored = db
+    .prepare("SELECT value_json FROM site_settings WHERE key = '_session_secret'")
+    .get() as { value_json: string } | undefined;
+  if (stored?.value_json) {
+    try {
+      const parsed = JSON.parse(stored.value_json);
+      if (typeof parsed === 'string' && parsed.length >= 32) {
+        return parsed;
+      }
+    } catch {
+      // regenerate below
+    }
+  }
+
+  const generated = crypto.randomBytes(32).toString('hex');
+  db.prepare(
+    "INSERT OR REPLACE INTO site_settings (key, value_json, updated_at) VALUES ('_session_secret', ?, datetime('now'))"
+  ).run(JSON.stringify(generated));
+  return generated;
+}
+
+interface SessionPayload {
+  aid: number;
+  u: string;
+  ver: string;
+  exp: number;
+}
+
+function signSessionToken(payload: SessionPayload): string {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifySessionToken(token: string): SessionPayload | null {
+  const dot = token.indexOf('.');
+  if (dot <= 0) return null;
+  const body = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!body || !sig) return null;
+
+  const expectedSig = crypto.createHmac('sha256', getSessionSecret()).update(body).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as SessionPayload;
+    if (
+      typeof parsed?.aid !== 'number' ||
+      typeof parsed?.u !== 'string' ||
+      typeof parsed?.ver !== 'string' ||
+      typeof parsed?.exp !== 'number'
+    ) {
+      return null;
+    }
+    if (parsed.exp <= Date.now()) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 export function parseCookies(cookieHeader: string | undefined): Record<string, string> {
@@ -83,7 +159,12 @@ export function syncEnvAdminIfConfigured(): void {
   if (!envPass) return;
 
   const existing = db.prepare('SELECT id FROM admin_users WHERE username = ?').get(envUser) as { id: number } | undefined;
-  const { hash, salt } = hashPassword(envPass);
+  const deterministicSalt = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(`env-admin-salt:${envUser}`)
+    .digest('hex')
+    .slice(0, 32);
+  const { hash, salt } = hashPassword(envPass, deterministicSalt);
   if (existing) {
     db.prepare(
       "UPDATE admin_users SET password_hash = ?, salt = ?, updated_at = datetime('now') WHERE id = ?"
@@ -101,18 +182,26 @@ export function hasAnyAdminUser(): boolean {
 }
 
 export function createSession(adminId: number, res: Response, req: Request): void {
-  const token = crypto.randomBytes(32).toString('hex');
-  const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+  const user = db
+    .prepare('SELECT id, username, password_hash FROM admin_users WHERE id = ?')
+    .get(adminId) as { id: number; username: string; password_hash: string } | undefined;
+  if (!user) {
+    throw new Error('Cannot create session for unknown admin user.');
+  }
 
-  db.prepare(
-    'INSERT INTO admin_sessions (token_hash, admin_id, expires_at) VALUES (?, ?, ?)'
-  ).run(tokenHash, adminId, expiresAt);
+  const expiresMs = Date.now() + SESSION_TTL_MS;
+  const token = signSessionToken({
+    aid: user.id,
+    u: user.username,
+    ver: user.password_hash.slice(0, 12),
+    exp: expiresMs,
+  });
 
   const isSecureContext =
     req.secure ||
     req.headers['x-forwarded-proto'] === 'https' ||
-    process.env.NODE_ENV === 'production';
+    process.env.NODE_ENV === 'production' ||
+    Boolean(process.env.VERCEL);
 
   const cookieParts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -131,15 +220,11 @@ export function createSession(adminId: number, res: Response, req: Request): voi
 }
 
 export function clearSession(req: Request, res: Response): void {
-  const cookies = parseCookies(req.headers.cookie);
-  const token = cookies[SESSION_COOKIE_NAME];
-  if (token) {
-    db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(hashToken(token));
-  }
   const isSecureContext =
     req.secure ||
     req.headers['x-forwarded-proto'] === 'https' ||
-    process.env.NODE_ENV === 'production';
+    process.env.NODE_ENV === 'production' ||
+    Boolean(process.env.VERCEL);
 
   const parts = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'Max-Age=0'];
   if (isSecureContext) {
@@ -159,20 +244,18 @@ export function getAuthenticatedAdmin(req: Request): { id: number; username: str
   const token = cookies[SESSION_COOKIE_NAME];
   if (!token) return null;
 
-  const tokenHash = hashToken(token);
-  const row = db.prepare(`
-    SELECT u.id, u.username, s.expires_at
-    FROM admin_sessions s
-    JOIN admin_users u ON u.id = s.admin_id
-    WHERE s.token_hash = ?
-  `).get(tokenHash) as { id: number; username: string; expires_at: string } | undefined;
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
 
-  if (!row) return null;
-  if (new Date(row.expires_at).getTime() <= Date.now()) {
-    db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(tokenHash);
+  const user = db
+    .prepare('SELECT id, username, password_hash FROM admin_users WHERE username = ?')
+    .get(payload.u) as { id: number; username: string; password_hash: string } | undefined;
+
+  if (!user) return null;
+  if (user.password_hash.slice(0, 12) !== payload.ver) {
     return null;
   }
-  return { id: row.id, username: row.username };
+  return { id: user.id, username: user.username };
 }
 
 export function verifyCsrf(req: Request, res: Response, next: NextFunction): void {

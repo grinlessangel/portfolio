@@ -15,7 +15,10 @@ export async function apiRequest<T>(
   });
 
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
+    let message =
+      res.status === 413
+        ? 'File exceeds the 4.5 MB serverless upload limit. Upload a file under 4 MB or paste an external URL.'
+        : `Request failed (${res.status})`;
     try {
       const data = await res.json();
       if (data?.error) message = data.error;

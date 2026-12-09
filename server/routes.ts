@@ -91,6 +91,7 @@ function getAllSettingsMap(): Record<string, unknown> {
   }>;
   const result: Record<string, unknown> = {};
   for (const row of rows) {
+    if (row.key.startsWith('_')) continue;
     result[row.key] = parseJsonSafe(row.value_json, {});
   }
   return result;

@@ -1,20 +1,222 @@
-import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
+import type { Database as SqlJsDatabase, InitSqlJsStatic, SqlValue } from 'sql.js';
+import initSqlJsRaw from 'sql.js/dist/sql-wasm-inline.js';
 
-export const DATA_DIR = path.resolve(process.cwd(), 'data');
-export const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
+export const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const BASE_RUNTIME_DIR = IS_VERCEL ? path.join('/tmp', 'saran-k-portfolio') : process.cwd();
+
+export const DATA_DIR = path.resolve(BASE_RUNTIME_DIR, 'data');
+export const UPLOADS_DIR = path.resolve(BASE_RUNTIME_DIR, 'uploads');
 const DB_PATH = path.join(DATA_DIR, 'saran_portfolio.db');
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+function ensureRuntimeDirs(): void {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
 
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+let rawDb: SqlJsDatabase | null = null;
+let initPromise: Promise<void> | null = null;
+let txDepth = 0;
+let isInitializing = false;
 
-export function initDatabase(): void {
-  db.exec(`
+function requireRawDb(): SqlJsDatabase {
+  if (!rawDb) {
+    throw new Error('Database has not been initialized. Call await initDatabase() first.');
+  }
+  return rawDb;
+}
+
+function normalizeParam(value: unknown): SqlValue {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'bigint') return Number(value);
+  if (typeof value === 'number' || typeof value === 'string' || value instanceof Uint8Array) {
+    return value;
+  }
+  return String(value);
+}
+
+function normalizeParams(args: unknown[]): SqlValue[] {
+  if (args.length === 0) return [];
+  const flat = args.length === 1 && Array.isArray(args[0]) ? args[0] : args;
+  return flat.map(normalizeParam);
+}
+
+function persistDatabase(): void {
+  if (!rawDb || isInitializing) return;
+  ensureRuntimeDirs();
+  const data = rawDb.export();
+  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, Buffer.from(data));
+  fs.renameSync(tmpPath, DB_PATH);
+}
+
+export interface RunResult {
+  changes: number;
+  lastInsertRowid: number;
+}
+
+export interface CompatStatement {
+  run: (...params: unknown[]) => RunResult;
+  get: (...params: unknown[]) => unknown;
+  all: (...params: unknown[]) => unknown[];
+}
+
+export const db = {
+  pragma(statement: string): unknown {
+    const trimmed = statement.trim();
+    if (/^journal_mode\b/i.test(trimmed)) {
+      return 'delete';
+    }
+    if (/^table_info\(/i.test(trimmed)) {
+      return db.prepare(`PRAGMA ${trimmed}`).all();
+    }
+    requireRawDb().run(`PRAGMA ${trimmed}`);
+    return undefined;
+  },
+
+  exec(sql: string): void {
+    requireRawDb().exec(sql);
+    if (txDepth === 0) {
+      persistDatabase();
+    }
+  },
+
+  prepare(sql: string): CompatStatement {
+    return {
+      run: (...params: unknown[]): RunResult => {
+        const database = requireRawDb();
+        const bound = normalizeParams(params);
+        const stmt = database.prepare(sql);
+        try {
+          if (bound.length > 0) {
+            stmt.bind(bound);
+          }
+          stmt.step();
+        } finally {
+          stmt.free();
+        }
+        const changes = database.getRowsModified();
+        const rowIdRes = database.exec('SELECT last_insert_rowid()');
+        const lastInsertRowid = Number(rowIdRes[0]?.values?.[0]?.[0] ?? 0);
+        if (txDepth === 0) {
+          persistDatabase();
+        }
+        return { changes, lastInsertRowid };
+      },
+
+      get: (...params: unknown[]): unknown => {
+        const database = requireRawDb();
+        const bound = normalizeParams(params);
+        const stmt = database.prepare(sql);
+        try {
+          if (bound.length > 0) {
+            stmt.bind(bound);
+          }
+          if (!stmt.step()) return undefined;
+          return stmt.getAsObject();
+        } finally {
+          stmt.free();
+        }
+      },
+
+      all: (...params: unknown[]): unknown[] => {
+        const database = requireRawDb();
+        const bound = normalizeParams(params);
+        const stmt = database.prepare(sql);
+        const rows: unknown[] = [];
+        try {
+          if (bound.length > 0) {
+            stmt.bind(bound);
+          }
+          while (stmt.step()) {
+            rows.push(stmt.getAsObject());
+          }
+        } finally {
+          stmt.free();
+        }
+        return rows;
+      },
+    };
+  },
+
+  transaction<T extends (...args: any[]) => any>(fn: T): T {
+    return ((...args: any[]) => {
+      const database = requireRawDb();
+      const isOuter = txDepth === 0;
+      if (isOuter) {
+        database.run('BEGIN');
+      } else {
+        database.run(`SAVEPOINT sp_${txDepth}`);
+      }
+      txDepth += 1;
+      try {
+        const result = fn(...args);
+        txDepth -= 1;
+        if (isOuter) {
+          database.run('COMMIT');
+          persistDatabase();
+        } else {
+          database.run(`RELEASE SAVEPOINT sp_${txDepth}`);
+        }
+        return result;
+      } catch (err) {
+        txDepth -= 1;
+        try {
+          if (isOuter) {
+            database.run('ROLLBACK');
+          } else {
+            database.run(`ROLLBACK TO SAVEPOINT sp_${txDepth}`);
+            database.run(`RELEASE SAVEPOINT sp_${txDepth}`);
+          }
+        } catch {
+          // ignore rollback error
+        }
+        throw err;
+      }
+    }) as T;
+  },
+};
+
+export async function initDatabase(): Promise<void> {
+  if (rawDb) return;
+  if (initPromise) {
+    await initPromise;
+    return;
+  }
+
+  initPromise = (async () => {
+    ensureRuntimeDirs();
+    const initSqlJs = (
+      typeof (initSqlJsRaw as unknown) === 'function'
+        ? initSqlJsRaw
+        : (initSqlJsRaw as unknown as { default: InitSqlJsStatic }).default
+    ) as InitSqlJsStatic;
+    const SQL = await initSqlJs();
+
+    if (fs.existsSync(DB_PATH)) {
+      try {
+        const buf = fs.readFileSync(DB_PATH);
+        const walPath = `${DB_PATH}-wal`;
+        const walEmptyOrMissing = !fs.existsSync(walPath) || fs.statSync(walPath).size === 0;
+        if (buf.length >= 20 && (buf[18] === 2 || buf[19] === 2) && walEmptyOrMissing) {
+          buf[18] = 1;
+          buf[19] = 1;
+        }
+        rawDb = new SQL.Database(buf);
+      } catch (err) {
+        console.warn('Could not load existing SQLite file cleanly; initializing fresh database:', err);
+        rawDb = new SQL.Database();
+      }
+    } else {
+      rawDb = new SQL.Database();
+    }
+
+    isInitializing = true;
+    try {
+      rawDb.run('PRAGMA foreign_keys = ON');
+      db.exec(`
     CREATE TABLE IF NOT EXISTS admin_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE,
@@ -241,15 +443,22 @@ export function initDatabase(): void {
     );
   `);
 
-  const musicCols = (db.prepare("PRAGMA table_info('music_releases')").all() as Array<{ name: string }>).map((c) => c.name);
-  if (!musicCols.includes('soundcloud_embed_url')) {
-    db.exec("ALTER TABLE music_releases ADD COLUMN soundcloud_embed_url TEXT NOT NULL DEFAULT ''");
-  }
-  if (!musicCols.includes('soundcloud_style')) {
-    db.exec("ALTER TABLE music_releases ADD COLUMN soundcloud_style TEXT NOT NULL DEFAULT 'classic'");
-  }
+      const musicCols = (db.prepare("PRAGMA table_info('music_releases')").all() as Array<{ name: string }>).map((c) => c.name);
+      if (!musicCols.includes('soundcloud_embed_url')) {
+        db.exec("ALTER TABLE music_releases ADD COLUMN soundcloud_embed_url TEXT NOT NULL DEFAULT ''");
+      }
+      if (!musicCols.includes('soundcloud_style')) {
+        db.exec("ALTER TABLE music_releases ADD COLUMN soundcloud_style TEXT NOT NULL DEFAULT 'classic'");
+      }
 
-  seedInitialData();
+      seedInitialData();
+    } finally {
+      isInitializing = false;
+      persistDatabase();
+    }
+  })();
+
+  await initPromise;
 }
 
 export function logActivity(action: string, entityType: string, summary: string): void {
