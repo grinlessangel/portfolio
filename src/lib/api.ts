@@ -32,6 +32,9 @@ export async function apiRequest<T>(
   if (contentType.includes('application/json')) {
     return (await res.json()) as T;
   }
+  if (contentType.includes('text/html')) {
+    throw new Error('Portfolio API returned HTML instead of JSON. Verify backend deployment.');
+  }
   return {} as T;
 }
 

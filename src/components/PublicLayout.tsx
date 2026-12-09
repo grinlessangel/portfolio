@@ -28,18 +28,21 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
     return (
       <div className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
         <div className="mx-auto max-w-[1440px] px-4 pt-6 sm:px-8">
-          <div className="h-12 w-full rounded-full border border-[var(--border)] bg-[var(--surface)]/60" />
-          <div className="mt-10 h-20 w-72 max-w-full rounded-2xl bg-[var(--surface)]/70" />
+          <div className="flex h-12 w-full items-center justify-between rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-5">
+            <span className="font-logo text-base tracking-[-0.04em]">SARAN K</span>
+            <span className="font-mono-tabular text-xs text-[var(--muted)]">Loading Archive</span>
+          </div>
+          <div className="mt-10 h-20 w-72 max-w-full animate-pulse rounded-2xl bg-[var(--surface)]" />
           <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="h-80 rounded-3xl border border-[var(--border)] bg-[var(--surface)]/45 lg:col-span-7" />
-            <div className="h-80 rounded-3xl border border-[var(--border)] bg-[var(--surface)]/45 lg:col-span-5" />
+            <div className="h-80 animate-pulse rounded-3xl border border-[var(--border)] bg-[var(--surface)]/70 lg:col-span-7" />
+            <div className="h-80 animate-pulse rounded-3xl border border-[var(--border)] bg-[var(--surface)]/70 lg:col-span-5" />
           </div>
         </div>
       </div>
     );
   }
 
-  if (error || !data) {
+  if (error || !data || !data.settings) {
     return (
       <div className="swiss-grain flex min-h-screen flex-col justify-between bg-[var(--bg)] p-6 text-[var(--fg)] sm:p-10">
         <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between border-b border-[var(--border)] pb-4">

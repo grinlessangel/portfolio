@@ -10,19 +10,18 @@ export async function createApp(): Promise<express.Express> {
   const app = express();
   app.set('trust proxy', 1);
 
-  // Restore original rewritten path when invoked through Vercel /api/index?__vpath=...
+  // Restore original rewritten path when invoked through Vercel /api/index.cjs?__vpath=...
   app.use((req, _res, next) => {
-    const rawVPath = req.query.__vpath;
-    const vpath = Array.isArray(rawVPath) ? rawVPath[0] : rawVPath;
-    if (typeof vpath === 'string' && vpath.startsWith('/')) {
-      const qIdx = req.url.indexOf('?');
-      const params = new URLSearchParams(qIdx >= 0 ? req.url.slice(qIdx + 1) : '');
-      params.delete('__vpath');
-      const qs = params.toString();
-      req.url = qs ? `${vpath}?${qs}` : vpath;
-      if (req.query && '__vpath' in req.query) {
-        delete req.query.__vpath;
+    try {
+      const parsed = new URL(req.url, 'http://localhost');
+      const vpath = parsed.searchParams.get('__vpath');
+      if (vpath && vpath.startsWith('/')) {
+        parsed.searchParams.delete('__vpath');
+        const qs = parsed.searchParams.toString();
+        req.url = qs ? `${vpath}?${qs}` : vpath;
       }
+    } catch {
+      // ignore malformed URL
     }
     next();
   });

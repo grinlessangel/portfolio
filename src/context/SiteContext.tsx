@@ -78,6 +78,9 @@ export const SiteProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const reloadSite = useCallback(async () => {
     try {
       const payload = await apiRequest<BootstrapPayload>('/api/public/bootstrap');
+      if (!payload || typeof payload !== 'object' || !payload.settings) {
+        throw new Error('Portfolio configuration returned an incomplete response.');
+      }
       setData(payload);
       const serverPolarity: ColorMode = payload.settings?.theme?.polarity === 'dark' ? 'dark' : 'light';
       const stored = getStoredColorMode();

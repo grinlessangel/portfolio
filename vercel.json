@@ -5,14 +5,14 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api?__vpath=/api/$1"
+      "destination": "/api/index.cjs?__vpath=/api/$1"
     },
     {
       "source": "/uploads/(.*)",
-      "destination": "/api?__vpath=/uploads/$1"
+      "destination": "/api/index.cjs?__vpath=/uploads/$1"
     },
     {
-      "source": "/((?!api/|uploads/|assets/|src/|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/((?!api(?:/|$)|uploads(?:/|$)|assets/|src/|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]

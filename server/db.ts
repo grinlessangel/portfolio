@@ -1,10 +1,24 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import type { Database as SqlJsDatabase, InitSqlJsStatic, SqlValue } from 'sql.js';
 import initSqlJsRaw from 'sql.js/dist/sql-wasm-inline.js';
 
 export const IS_VERCEL = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-const BASE_RUNTIME_DIR = IS_VERCEL ? path.join('/tmp', 'saran-k-portfolio') : process.cwd();
+
+function resolveRuntimeDir(): string {
+  if (IS_VERCEL) {
+    return path.join(os.tmpdir(), 'saran-k-portfolio');
+  }
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    return process.cwd();
+  } catch {
+    return path.join(os.tmpdir(), 'saran-k-portfolio');
+  }
+}
+
+const BASE_RUNTIME_DIR = resolveRuntimeDir();
 
 export const DATA_DIR = path.resolve(BASE_RUNTIME_DIR, 'data');
 export const UPLOADS_DIR = path.resolve(BASE_RUNTIME_DIR, 'uploads');
