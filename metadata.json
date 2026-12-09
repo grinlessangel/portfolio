@@ -1,0 +1,6 @@
+{
+  "name": "SARAN K — Portfolio & Studio Archive",
+  "description": "Multidisciplinary portfolio, visual art archive, music releases, and private CMS for Saran K.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
